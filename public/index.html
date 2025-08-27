@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Movie App</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 50px;
+      background: #f4f4f9;
+    }
+
+    h2 { color: #333; }
+
+    input {
+      padding: 8px;
+      margin: 5px;
+      width: 200px;
+    }
+
+    button {
+      padding: 6px 12px;
+      margin: 5px;
+      cursor: pointer;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 5px;
+    }
+
+    button:hover { background: #0056b3; }
+
+    #register, #login, #movies { display: none; }
+    #register { display: block; }
+
+    .page {
+      margin-top: 20px;
+      padding: 20px;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      display: inline-block;
+    }
+
+    ul { list-style: none; padding: 0; }
+    li { margin: 10px 0; }
+  </style>
+</head>
+<body>
+
+  <!-- NAV BUTTONS -->
+  <button onclick="showRegister()">Register</button>
+  <button onclick="showLogin()">Login</button>
+  <button onclick="showMovies()">Movies</button>
+
+  <!-- REGISTER PAGE -->
+  <div id="register" class="page">
+    <h2>Register</h2>
+    <input id="reg-username" placeholder="Username"><br>
+    <input id="reg-password" type="password" placeholder="Password"><br>
+    <button onclick="register()">Register</button>
+  </div>
+
+  <!-- LOGIN PAGE -->
+  <div id="login" class="page">
+    <h2>Login</h2>
+    <input id="login-username" placeholder="Username"><br>
+    <input id="login-password" type="password" placeholder="Password"><br>
+    <button onclick="login()">Login</button>
+  </div>
+
+  <!-- MOVIES PAGE -->
+  <div id="movies" class="page">
+    <h2>My Movies</h2>
+
+    <!-- Add new movie -->
+    <input id="movie-title" placeholder="Movie Title"><br>
+    <input id="movie-lang" placeholder="Language"><br>
+    <button onclick="addMovie()">Add Movie</button>
+
+    <hr>
+    <button onclick="getMovies()">Load Movies</button>
+    <ul id="movie-list"></ul>
+  </div>
+
+  <script>
+    // PAGE SWITCHING
+    function showRegister() {
+      document.getElementById("register").style.display = "block";
+      document.getElementById("login").style.display = "none";
+      document.getElementById("movies").style.display = "none";
+    }
+
+    function showLogin() {
+      document.getElementById("login").style.display = "block";
+      document.getElementById("register").style.display = "none";
+      document.getElementById("movies").style.display = "none";
+    }
+
+    function showMovies() {
+      document.getElementById("movies").style.display = "block";
+      document.getElementById("register").style.display = "none";
+      document.getElementById("login").style.display = "none";
+    }
+
+    // BACKEND CONNECTION
+    let token = ""; // store user token
+
+    // REGISTER
+    async function register() {
+      const username = document.getElementById("reg-username").value;
+      const password = document.getElementById("reg-password").value;
+
+      const res = await fetch("http://localhost:3333/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+
+      if (!res.ok) {
+        alert("Registration failed");
+        return;
+      }
+
+      const data = await res.json();
+      alert("Registered as " + data.username);
+    }
+
+    // LOGIN
+    async function login() {
+      const username = document.getElementById("login-username").value;
+      const password = document.getElementById("login-password").value;
+
+      const res = await fetch("http://localhost:3333/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+
+      if (!res.ok) {
+        alert("Login failed. Please register first or check password.");
+        return;
+      }
+
+      const data = await res.json();
+      token = data.token;
+      alert("Welcome " + data.username);
+    }
+
+    // GET MOVIES
+    async function getMovies() {
+      if (!token) {
+        alert("You must login first!");
+        return;
+      }
+
+      const res = await fetch("http://localhost:3333/movies", {
+        method: "GET",
+        headers: { "Authorization": "Bearer " + token }
+      });
+
+      if (!res.ok) {
+        alert("Failed to load movies. Maybe login again.");
+        return;
+      }
+
+      const movies = await res.json();
+      const list = document.getElementById("movie-list");
+      list.innerHTML = "";
+
+      movies.forEach(m => {
+        const li = document.createElement("li");
+
+        // show "Watched" or "Not Watched"
+        const status = m.watched ? "Watched" : "Not Watched";
+        li.textContent = m.title + " (" + m.language + ") - " + status + " ";
+
+        // Toggle button
+        const toggleBtn = document.createElement("button");
+        toggleBtn.textContent = m.watched ? "Mark Unwatched" : "Mark Watched";
+        toggleBtn.onclick = () => toggleWatched(m.id, !m.watched);
+
+        // Delete button
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Delete";
+        delBtn.onclick = () => deleteMovie(m.id);
+
+        li.appendChild(toggleBtn);
+        li.appendChild(delBtn);
+        list.appendChild(li);
+      });
+    }
+
+    // ADD MOVIE
+    async function addMovie() {
+      if (!token) {
+        alert("You must login first!");
+        return;
+      }
+
+      const title = document.getElementById("movie-title").value;
+      const language = document.getElementById("movie-lang").value;
+
+      const res = await fetch("http://localhost:3333/movies", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ title, language })
+      });
+
+      if (!res.ok) {
+        alert("Adding movie failed");
+        return;
+      }
+
+      await res.json();
+      getMovies();
+    }
+
+    // DELETE MOVIE
+    async function deleteMovie(id) {
+      await fetch("http://localhost:3333/movies/" + id, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + token }
+      });
+      getMovies();
+    }
+
+    // TOGGLE WATCHED
+    async function toggleWatched(id, watched) {
+      await fetch("http://localhost:3333/movies/" + id, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ watched })
+      });
+      getMovies();
+    }
+  </script>
+</body>
+</html>
