@@ -102,7 +102,7 @@ app.get('/movies',authenticateToken , (req,res)=>{    // get all movies
     res.json(user.movies)
 }  )
 
-
+// updation
 app.put('/movies/:id', authenticateToken, (req, res) => {   //update a movie
     const user = users.find(u => u.id === req.user.id)
     if (!user) {
@@ -140,6 +140,9 @@ app.delete('/movies/:id', authenticateToken, (req, res) => {
     res.json({ message: "movie deleted successfully" })
 })
 
+app.get('/',(req,res)=>{
+    res.send('working');
+})
 
 
 app.listen(port , ()=>{
